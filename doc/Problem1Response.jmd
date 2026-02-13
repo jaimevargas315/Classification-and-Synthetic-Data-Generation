@@ -1,0 +1,47 @@
+## Problem 1
+
+#### Part a)
+```julia
+include("../src/Problem1.jl")
+```
+#### Part b)
+```julia
+# --- Example Usage and Plotting ---
+using Plots
+# Generate 500 points with specified parameters
+X, Y = doublemoon(500, d=0.0, r=1.0, w=0.6)
+
+# Plot the generated data
+# X[:, 1] is the first feature (X-coordinate), X[:, 2] is the second feature (Y-coordinate)
+# group=Y separates the points by their label
+# 1. Find indices for each group
+idx_top = findall(Y .== 1.0) # Indices for the top semicircle
+idx_bottom = findall(Y .== 2.0) # Indices for the bottom semicircle
+
+# 2. Plot the TOP semicircle first (Blue +)
+plot_handle = scatter(X[idx_top, 1], X[idx_top, 2],
+    label="Target +1",
+    title="Double Moon Dataset",
+    xlabel="X₁",
+    ylabel="X₂",
+    xlims=(-3, 3),        # Set X-axis limits from -3 to 3
+    ylims=(-3, 3),  
+    aspect_ratio=:equal,
+    markersize=3,
+    markerwidth=0.5,
+    markeralpha=0.8,
+    markershape=:+,
+    markercolor=:blue,
+    legend=:topright,
+)
+
+# 3. Use scatter! to add the BOTTOM semicircle (Green X) to the existing plot
+scatter!(plot_handle, X[idx_bottom, 1], X[idx_bottom, 2],
+    label="Target -1",
+    markersize=3,
+    marketrwidth=0.5,
+    markeralpha=0.8,
+    markershape=:x,
+    markercolor=:green
+)
+```

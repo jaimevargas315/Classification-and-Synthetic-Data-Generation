@@ -1,0 +1,48 @@
+## Problem 2
+
+#### Part a)
+```julia
+include("../src/Problem2.jl")
+```
+#### Part b)
+```julia
+# --- Example Usage and Plotting ---
+using Plots
+# Generate 500 points with default parameters
+N_points = 500
+X, Y = concentGauss(N_points, σ²₁=1, r=5.0, σ²₂=1)
+
+# To plot, we need to convert the Vector{Vector{Float64}} back to a Matrix 
+# for easy indexing (X[i, 1] and X[i, 2])
+X_matrix = transpose(hcat(X...))
+
+# 1. Find indices for each group (1.0 for interior, -1.0 for exterior)
+idx_interior = findall(Y .== 1.0)
+idx_exterior = findall(Y .== -1.0)
+
+# 2. Plot the Interior Cluster
+plot_handle = scatter(X_matrix[idx_interior, 1], X_matrix[idx_interior, 2],
+    label="target: +1",
+    title="Concentric Gaussian Dataset",
+    xlabel="X₁",
+    ylabel="X₂",
+    xlims=(-10, 10),
+    ylims=(-10, 10),
+    aspect_ratio=:equal,
+    markersize=3,
+    markeralpha=0.8,
+    markershape=:+,
+    markercolor=:blue,
+    legend=:topright
+)
+
+# 3. Add the Exterior Cluster
+scatter!(plot_handle, X_matrix[idx_exterior, 1], X_matrix[idx_exterior, 2],
+    label="target: -1",
+    markersize=3,
+    markeralpha=0.8,
+    markershape=:x,
+    markercolor=:green
+    )
+
+```

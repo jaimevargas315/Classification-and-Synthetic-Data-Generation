@@ -1,0 +1,325 @@
+## Problem 4
+
+#### Part a)
+```julia
+include("../src/Problem4.jl")
+```
+#### Part b)
+```julia
+function plot_knn(
+    X::Vector{Vector{Float64}}, 
+    Y::Vector{Float64}, 
+    K::Integer, 
+    plot_title::String;
+    xlims::Tuple{Float64, Float64}=(-10.0, 10.0),
+    ylims::Tuple{Float64, Float64}=(-10.0, 10.0), 
+    resolution::Float64=0.1
+)
+
+    # 1. Define the plot grid (The full area to test)
+    x_range = xlims[1]:resolution:xlims[2]
+    y_range = ylims[1]:resolution:ylims[2]
+    Z_predictions = Matrix{Float64}(undef, length(x_range), length(y_range))
+
+    # 2. Classify every point on the grid (This draws the boundary)
+    # Z_predictions will now hold the vote margin for each point
+    for (i, x) in enumerate(x_range)
+        for (j, y) in enumerate(y_range)
+            # Use the global predict_k_nn function
+            Z_predictions[i, j] = predict_k_nn([x, y], X, Y, K)
+        end
+    end
+
+    # Convert the Vector{Vector{Float64}} back to a Matrix for plotting
+    X_matrix = transpose(hcat(X...)) 
+
+    # Find indices for each group
+    idx_interior = findall(Y .== 1.0) # Interior cluster (C1, +1)
+    idx_exterior = findall(Y .== -1.0) # Exterior cluster (C2, -1)
+
+    color_map = cgrad(:default, scale=:log) 
+
+    # 3. Plot the Decision Boundary (Heatmap layer)
+    plot_handle = contourf(x_range, y_range, Z_predictions', 
+        title=plot_title, 
+        xlims=xlims, 
+        ylims=ylims,
+        aspect_ratio=:equal, 
+        legend=:topright,
+        c=color_map,
+        clims=(-1,1),
+        colorbar_ticks=([-1, 1], ["-1", "1"]),
+        colorbar=true, 
+        background_color=:white,
+    )
+
+    # 4. Add the Original Data Points
+    scatter!(plot_handle, X_matrix[idx_interior, 1], X_matrix[idx_interior, 2], 
+        label="1", 
+        markersize=4,        
+        markercolor=:blue,
+        markershape=:circle,
+        markeralpha=0.75,
+    )
+
+    scatter!(plot_handle, X_matrix[idx_exterior, 1], X_matrix[idx_exterior, 2], 
+        label="-1",
+        markersize=4,        
+        markershape=:circle,
+        markercolor=:green,
+        markeralpha=0.75,
+    )
+    
+    return plot_handle
+end
+N = 50
+σ²₁ = 1.0 
+r = 5.0     
+σ²₂ = 1.0 
+X_data, Y_labels = concentGauss(N, σ²₁=σ²₁, r=r, σ²₂=σ²₂) 
+
+# Define the K values to test
+K_values = [1, 5, 15]
+
+# List to hold the generated plots
+plot_list = []
+
+println("--- Running K-NN Experiments for K = 1, 5, 15 ---")
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title
+    )
+    push!(plot_list, plot_handle)
+end
+println("
+Where the number of data points is 50, the lower
+K value appears to do a better job at classifying correctly.
+This is likely because with fewer data points,
+a smaller K allows the model to be more sensitive
+to local variations in the data.
+At K=15, the classification doesn't capture
+the true boundary well, leading to misclassifications.
+")
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),  
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, σ²₁=1.0, r=5.0, σ²₂=1.0)",
+    left_margin=15Plots.mm
+)
+
+
+```
+#### Part c)
+```julia
+N=500
+X_data, Y_labels = concentGauss(N, σ²₁=σ²₁, r=r, σ²₂=σ²₂) 
+plot_list = []
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+With 500 data points, the K-NN classifier
+performs better across all K values.
+However, this time the higher K values (like K=15)
+tend to smooth out the decision boundary more effectively,
+and K=1 seems to be overfitting instead of
+providing a general decision boundary.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),  
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=500, σ²₁=1.0, r=5.0, σ²₂=1.0)",
+    left_margin=15Plots.mm
+)
+
+
+```
+#### Part d)
+```julia
+include("../src/Problem1.jl")
+N=50
+d=0.0
+r=1.0
+w=0.6
+X_matrix, Y_raw = doublemoon(N, d=d, r=r, w=w) 
+
+# Convert X_matrix (N x 2) to X_data (Vector{Vector{Float64}})
+X_data = [X_matrix[i, :] for i in 1:N] 
+
+# Normalize labels (2.0 -> -1.0)
+# The K-NN vote margin function expects 1.0 and -1.0
+Y_labels = [y == 1.0 ? 1.0 : -1.0 for y in Y_raw]
+
+# 4. Define Plot Title (Includes all changing parameters)
+plot_list = []
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-2.0, 3.0),
+        ylims=(-2.0, 2.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+Again here the smaller K values seem
+to perform better with only 50 data points.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1), 
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, d=0.0, r=1.0, w=0.6)",
+    left_margin=15Plots.mm
+)
+
+
+```
+#### Part e)
+```julia
+N=500
+X_matrix, Y_raw = doublemoon(N, d=d, r=r, w=w) 
+
+# 2. Convert X_matrix (N x 2) to X_data (Vector{Vector{Float64}})
+X_data = [X_matrix[i, :] for i in 1:N] 
+
+# 3. Normalize labels (2.0 -> -1.0)
+# The K-NN vote margin function expects 1.0 and -1.0
+Y_labels = [y == 1.0 ? 1.0 : -1.0 for y in Y_raw]
+
+# 4. Define Plot Title (Includes all changing parameters)
+plot_list = []
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-2.0, 3.0),
+        ylims=(-2.0, 2.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+With 500 data points, all k values perform well,
+its hard to pinpoint which K is best.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),  
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=500, d=0.0, r=1.0, w=0.6)",
+    left_margin=15Plots.mm
+)
+
+```
+#### Part f)
+```julia
+N=50
+σ²=1.0
+X_data, Y_labels = GaussX(N, σ²=σ²) 
+
+plot_list = []
+
+for K in K_values
+    plot_title = "K=$K\n\n"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-3.0, 3.0),
+        ylims=(-3.0, 3.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+No K value seems to clearly outperform
+the others with only 50 data points.
+All three K values produce somewhat erratic
+decision boundaries, likely due to the limited data.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1), 
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, σ²=$(σ²))",
+    left_margin=15Plots.mm
+)
+
+```
+#### Part g)
+```julia
+N=500
+X_data, Y_labels = GaussX(N, σ²=σ²) 
+
+plot_list = []
+
+for K in K_values
+    plot_title = "K=$K\n\n"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-3.0, 3.0),
+        ylims=(-3.0, 3.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+With a larger set of 500 data points,
+K=15 seems to be the more accurate choice.
+K=1 and K=5 produce more jagged boundaries,
+while K=15 smooths out the decision boundary more effectively.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, σ²=$(σ²))",
+    left_margin=15Plots.mm
+)
+
+```

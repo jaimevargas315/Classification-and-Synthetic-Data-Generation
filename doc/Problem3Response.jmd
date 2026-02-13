@@ -1,0 +1,47 @@
+## Problem 3
+
+#### Part a)
+```julia
+include("../src/Problem3.jl")
+```
+#### Part b)
+```julia
+# --- Example Usage and Plotting ---
+using Plots
+# Generate 500 points with a variance of 2.0 (σ²=2.0)
+N_points = 500
+X, Y = GaussX(N_points, σ²=1.0)
+
+# To plot, convert the Vector{Vector{Float64}} back to a Matrix
+X_matrix = transpose(hcat(X...))
+
+# 1. Find indices for each group (1.0 for Q1/Q3, -1.0 for Q2/Q4)
+idx_class_A = findall(Y .== 1.0)
+idx_class_B = findall(Y .== -1.0)
+
+# 2. Plot Class A (Q1 and Q3)
+plot_handle = scatter(X_matrix[idx_class_A, 1], X_matrix[idx_class_A, 2],
+    label="target: +1",
+    title="Single Gaussian Labeled by Quadrant (XOR)",
+    xlabel="X₁",
+    ylabel="X₂",
+    xlims=(-4, 4),
+    ylims=(-4, 4),
+    aspect_ratio=:equal,
+    markersize=4,
+    markeralpha=0.6,
+    markercolor=:limegreen,
+    markershape=:x,
+    legend=:topright
+)
+
+# 3. Add Class B (Q2 and Q4)
+scatter!(plot_handle, X_matrix[idx_class_B, 1], X_matrix[idx_class_B, 2],
+    label="target: -1",
+    markersize=4,
+    markeralpha=0.6,
+    markershape=:+,
+    markercolor=:blue
+)
+
+```

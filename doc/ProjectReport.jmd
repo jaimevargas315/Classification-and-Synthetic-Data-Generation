@@ -1,0 +1,1144 @@
+## Problem 1
+
+#### Part a)
+```julia
+include("../src/Problem1.jl")
+```
+#### Part b)
+```julia
+# --- Example Usage and Plotting ---
+using Plots
+# Generate 500 points with specified parameters
+X, Y = doublemoon(500, d=0.0, r=1.0, w=0.6)
+
+# Plot the generated data
+# X[:, 1] is the first feature (X-coordinate), X[:, 2] is the second feature (Y-coordinate)
+# group=Y separates the points by their label
+# 1. Find indices for each group
+idx_top = findall(Y .== 1.0) # Indices for the top semicircle
+idx_bottom = findall(Y .== 2.0) # Indices for the bottom semicircle
+
+# 2. Plot the TOP semicircle first (Blue +)
+plot_handle = scatter(X[idx_top, 1], X[idx_top, 2],
+    label="Target +1",
+    title="Double Moon Dataset",
+    xlabel="X₁",
+    ylabel="X₂",
+    xlims=(-3, 3),        # Set X-axis limits from -3 to 3
+    ylims=(-3, 3),  
+    aspect_ratio=:equal,
+    markersize=3,
+    markerwidth=0.5,
+    markeralpha=0.8,
+    markershape=:+,
+    markercolor=:blue,
+    legend=:topright,
+)
+
+# 3. Use scatter! to add the BOTTOM semicircle (Green X) to the existing plot
+scatter!(plot_handle, X[idx_bottom, 1], X[idx_bottom, 2],
+    label="Target -1",
+    markersize=3,
+    marketrwidth=0.5,
+    markeralpha=0.8,
+    markershape=:x,
+    markercolor=:green
+)
+```
+## Problem 2
+
+#### Part a)
+```julia
+include("../src/Problem2.jl")
+```
+#### Part b)
+```julia
+# --- Example Usage and Plotting ---
+using Plots
+# Generate 500 points with default parameters
+N_points = 500
+X, Y = concentGauss(N_points, σ²₁=1, r=5.0, σ²₂=1)
+
+# To plot, we need to convert the Vector{Vector{Float64}} back to a Matrix 
+# for easy indexing (X[i, 1] and X[i, 2])
+X_matrix = transpose(hcat(X...))
+
+# 1. Find indices for each group (1.0 for interior, -1.0 for exterior)
+idx_interior = findall(Y .== 1.0)
+idx_exterior = findall(Y .== -1.0)
+
+# 2. Plot the Interior Cluster
+plot_handle = scatter(X_matrix[idx_interior, 1], X_matrix[idx_interior, 2],
+    label="target: +1",
+    title="Concentric Gaussian Dataset",
+    xlabel="X₁",
+    ylabel="X₂",
+    xlims=(-10, 10),
+    ylims=(-10, 10),
+    aspect_ratio=:equal,
+    markersize=3,
+    markeralpha=0.8,
+    markershape=:+,
+    markercolor=:blue,
+    legend=:topright
+)
+
+# 3. Add the Exterior Cluster
+scatter!(plot_handle, X_matrix[idx_exterior, 1], X_matrix[idx_exterior, 2],
+    label="target: -1",
+    markersize=3,
+    markeralpha=0.8,
+    markershape=:x,
+    markercolor=:green
+    )
+
+```
+## Problem 3
+
+#### Part a)
+```julia
+include("../src/Problem3.jl")
+```
+#### Part b)
+```julia
+# --- Example Usage and Plotting ---
+using Plots
+# Generate 500 points with a variance of 2.0 (σ²=2.0)
+N_points = 500
+X, Y = GaussX(N_points, σ²=1.0)
+
+# To plot, convert the Vector{Vector{Float64}} back to a Matrix
+X_matrix = transpose(hcat(X...))
+
+# 1. Find indices for each group (1.0 for Q1/Q3, -1.0 for Q2/Q4)
+idx_class_A = findall(Y .== 1.0)
+idx_class_B = findall(Y .== -1.0)
+
+# 2. Plot Class A (Q1 and Q3)
+plot_handle = scatter(X_matrix[idx_class_A, 1], X_matrix[idx_class_A, 2],
+    label="target: +1",
+    title="Single Gaussian Labeled by Quadrant (XOR)",
+    xlabel="X₁",
+    ylabel="X₂",
+    xlims=(-4, 4),
+    ylims=(-4, 4),
+    aspect_ratio=:equal,
+    markersize=4,
+    markeralpha=0.6,
+    markercolor=:limegreen,
+    markershape=:x,
+    legend=:topright
+)
+
+# 3. Add Class B (Q2 and Q4)
+scatter!(plot_handle, X_matrix[idx_class_B, 1], X_matrix[idx_class_B, 2],
+    label="target: -1",
+    markersize=4,
+    markeralpha=0.6,
+    markershape=:+,
+    markercolor=:blue
+)
+
+```
+## Problem 4
+
+#### Part a)
+```julia
+include("../src/Problem4.jl")
+```
+#### Part b)
+```julia
+function plot_knn(
+    X::Vector{Vector{Float64}}, 
+    Y::Vector{Float64}, 
+    K::Integer, 
+    plot_title::String;
+    xlims::Tuple{Float64, Float64}=(-10.0, 10.0),
+    ylims::Tuple{Float64, Float64}=(-10.0, 10.0), 
+    resolution::Float64=0.1
+)
+
+    # 1. Define the plot grid (The full area to test)
+    x_range = xlims[1]:resolution:xlims[2]
+    y_range = ylims[1]:resolution:ylims[2]
+    Z_predictions = Matrix{Float64}(undef, length(x_range), length(y_range))
+
+    # 2. Classify every point on the grid (This draws the boundary)
+    # Z_predictions will now hold the vote margin for each point
+    for (i, x) in enumerate(x_range)
+        for (j, y) in enumerate(y_range)
+            # Use the global predict_k_nn function
+            Z_predictions[i, j] = predict_k_nn([x, y], X, Y, K)
+        end
+    end
+
+    # Convert the Vector{Vector{Float64}} back to a Matrix for plotting
+    X_matrix = transpose(hcat(X...)) 
+
+    # Find indices for each group
+    idx_interior = findall(Y .== 1.0) # Interior cluster (C1, +1)
+    idx_exterior = findall(Y .== -1.0) # Exterior cluster (C2, -1)
+
+    color_map = cgrad(:default, scale=:log) 
+
+    # 3. Plot the Decision Boundary (Heatmap layer)
+    plot_handle = contourf(x_range, y_range, Z_predictions', 
+        title=plot_title, 
+        xlims=xlims, 
+        ylims=ylims,
+        aspect_ratio=:equal, 
+        legend=:topright,
+        c=color_map,
+        clims=(-1,1),
+        colorbar_ticks=([-1, 1], ["-1", "1"]),
+        colorbar=true, 
+        background_color=:white,
+    )
+
+    # 4. Add the Original Data Points
+    scatter!(plot_handle, X_matrix[idx_interior, 1], X_matrix[idx_interior, 2], 
+        label="1", 
+        markersize=4,        
+        markercolor=:blue,
+        markershape=:circle,
+        markeralpha=0.75,
+    )
+
+    scatter!(plot_handle, X_matrix[idx_exterior, 1], X_matrix[idx_exterior, 2], 
+        label="-1",
+        markersize=4,        
+        markershape=:circle,
+        markercolor=:green,
+        markeralpha=0.75,
+    )
+    
+    return plot_handle
+end
+N = 50
+σ²₁ = 1.0 
+r = 5.0     
+σ²₂ = 1.0 
+X_data, Y_labels = concentGauss(N, σ²₁=σ²₁, r=r, σ²₂=σ²₂) 
+
+# Define the K values to test
+K_values = [1, 5, 15]
+
+# List to hold the generated plots
+plot_list = []
+
+println("--- Running K-NN Experiments for K = 1, 5, 15 ---")
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title
+    )
+    push!(plot_list, plot_handle)
+end
+println("
+Where the number of data points is 50, the lower
+K value appears to do a better job at classifying correctly.
+This is likely because with fewer data points,
+a smaller K allows the model to be more sensitive
+to local variations in the data.
+At K=15, the classification doesn't capture
+the true boundary well, leading to misclassifications.
+")
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),  
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, σ²₁=1.0, r=5.0, σ²₂=1.0)",
+    left_margin=15Plots.mm
+)
+
+
+```
+#### Part c)
+```julia
+N=500
+X_data, Y_labels = concentGauss(N, σ²₁=σ²₁, r=r, σ²₂=σ²₂) 
+plot_list = []
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+With 500 data points, the K-NN classifier
+performs better across all K values.
+However, this time the higher K values (like K=15)
+tend to smooth out the decision boundary more effectively,
+and K=1 seems to be overfitting instead of
+providing a general decision boundary.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),  
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=500, σ²₁=1.0, r=5.0, σ²₂=1.0)",
+    left_margin=15Plots.mm
+)
+
+
+```
+#### Part d)
+```julia
+include("../src/Problem1.jl")
+N=50
+d=0.0
+r=1.0
+w=0.6
+X_matrix, Y_raw = doublemoon(N, d=d, r=r, w=w) 
+
+# Convert X_matrix (N x 2) to X_data (Vector{Vector{Float64}})
+X_data = [X_matrix[i, :] for i in 1:N] 
+
+# Normalize labels (2.0 -> -1.0)
+# The K-NN vote margin function expects 1.0 and -1.0
+Y_labels = [y == 1.0 ? 1.0 : -1.0 for y in Y_raw]
+
+# 4. Define Plot Title (Includes all changing parameters)
+plot_list = []
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-2.0, 3.0),
+        ylims=(-2.0, 2.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+Again here the smaller K values seem
+to perform better with only 50 data points.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1), 
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, d=0.0, r=1.0, w=0.6)",
+    left_margin=15Plots.mm
+)
+
+
+```
+#### Part e)
+```julia
+N=500
+X_matrix, Y_raw = doublemoon(N, d=d, r=r, w=w) 
+
+# 2. Convert X_matrix (N x 2) to X_data (Vector{Vector{Float64}})
+X_data = [X_matrix[i, :] for i in 1:N] 
+
+# 3. Normalize labels (2.0 -> -1.0)
+# The K-NN vote margin function expects 1.0 and -1.0
+Y_labels = [y == 1.0 ? 1.0 : -1.0 for y in Y_raw]
+
+# 4. Define Plot Title (Includes all changing parameters)
+plot_list = []
+
+for K in K_values
+    plot_title = "\nK-NN (K=$K, N=$N)"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-2.0, 3.0),
+        ylims=(-2.0, 2.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+With 500 data points, all k values perform well,
+its hard to pinpoint which K is best.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),  
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=500, d=0.0, r=1.0, w=0.6)",
+    left_margin=15Plots.mm
+)
+
+```
+#### Part f)
+```julia
+N=50
+σ²=1.0
+X_data, Y_labels = GaussX(N, σ²=σ²) 
+
+plot_list = []
+
+for K in K_values
+    plot_title = "K=$K\n\n"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-3.0, 3.0),
+        ylims=(-3.0, 3.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+No K value seems to clearly outperform
+the others with only 50 data points.
+All three K values produce somewhat erratic
+decision boundaries, likely due to the limited data.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1), 
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, σ²=$(σ²))",
+    left_margin=15Plots.mm
+)
+
+```
+#### Part g)
+```julia
+N=500
+X_data, Y_labels = GaussX(N, σ²=σ²) 
+
+plot_list = []
+
+for K in K_values
+    plot_title = "K=$K\n\n"
+    plot_handle = plot_knn(
+        X_data, 
+        Y_labels, 
+        K, 
+        plot_title,
+        xlims=(-3.0, 3.0),
+        ylims=(-3.0, 3.0),
+        resolution=0.05,
+    )
+    push!(plot_list, plot_handle)
+end
+
+println("
+With a larger set of 500 data points,
+K=15 seems to be the more accurate choice.
+K=1 and K=5 produce more jagged boundaries,
+while K=15 smooths out the decision boundary more effectively.
+")
+
+# Display all plots together in a single figure (1 row, 3 columns)
+# The `plot_list...` unpacks the handles so `plot` can arrange them.
+plot(plot_list..., 
+    layout=(length(K_values), 1),
+    size=(600, 1800), 
+    plot_title="Comparison: K-NN Decision Boundaries\n(N=50, σ²=$(σ²))",
+    left_margin=15Plots.mm
+)
+
+```
+## Problem 5
+
+#### Part a)
+```julia
+include("../src/Problem5.jl")
+```
+#### Part b)
+
+#### Part c)
+```julia
+using DelimitedFiles
+file_path = joinpath(dirname(@__DIR__), "data", "oneHotTest_labels.txt")
+data = readdlm(file_path)
+
+# Convert the 2D Matrix (N x 1) `data` into a 1D Vector using the vec() function.
+labels_data = vec(data)
+N_total = length(labels_data)
+
+println("\n--- Step 1: Loading Data and Applying myOneHot ---")
+
+# Apply the one-hot encoding function to the correctly vectorized data
+H_original, U_classes = myOneHot(labels_data)
+
+println("\nInput Labels (L) ($N_total samples):")
+println(labels_data)
+println("\nUnique Classes (U):")
+println(U_classes)
+println("\nOriginal One-Hot Matrix (H) snippet")
+display(H_original) 
+
+# ----------------------------------------------------------------------
+
+println("\n\n--- Step 2: Adding Gaussian Noise (μ = 0.0; σ = 0.1) ---")
+
+μ = 0.0
+σ = 0.1
+# Generate Gaussian noise matrix and add it to the original matrix
+H_noise = σ .* randn(size(H_original)...) .+ μ 
+H_noisy = H_original .+ H_noise
+
+println("\nNoisy One-Hot Matrix (H') ")
+display(H_noisy) 
+
+# ----------------------------------------------------------------------
+
+println("\n\n--- Step 3: Retrieving Labels with invOneHot ---")
+
+# Apply the inverse function to the noisy matrix H'
+labels_retrieved = invOneHot(H_noisy, U_classes)
+
+println("\nRetrieved Labels (L_retrieved):")
+println(labels_retrieved)
+
+# --- VERIFICATION ---
+println("\n--- Verification ---")
+# Check the result against the original vector data
+if labels_retrieved == labels_data
+    println("SUCCESS: The decoding recovered all original labels ($N_total / $N_total).")
+else
+    matches = sum(labels_retrieved .== labels_data)
+    println("FAILURE: Errors occurred during decoding. Total matches: $matches / $N_total.")
+end
+
+
+```
+
+## Problem 6
+
+#### Part a)
+```julia
+include("../src/Problem6.jl")
+```
+#### Part b)
+```julia
+using Plots
+N_samples = 200     # 100 samples per class
+σ² = 3.0
+μ1 = [0.0, 0.0]     # Center for Class 1 (Origin)
+μ2 = [5.0, 5.0]     # Center for Class 2 (5, 5)
+
+# Generate data for Class 1 (Target Label = 1.0)
+X1 = circGauss(N_samples, μ1, σ²)
+T1 = fill(1.0, N_samples)
+
+# Generate data for Class 2 (Target Label = 2.0)
+X2 = circGauss(N_samples, μ2, σ²)
+T2 = fill(2.0, N_samples)
+
+# Combine data sets
+X_train = vcat(X1, X2)
+T_train = vcat(T1, T2)
+
+# ----------------------------------------------------------------------
+# TRAINING AND EVALUATION
+# ----------------------------------------------------------------------
+
+# Train the classifier to get the weight vector Wtilde
+Wtilde = LSclassify_fit(X_train, T_train)
+
+println("Training Complete! The weight matrix (W̃) is:")
+display(Wtilde)
+
+# ----------------------------------------------------------------------
+# PLOTTING THE DECISION REGION
+# ----------------------------------------------------------------------
+
+# Define the grid for the decision region plot
+x_min, x_max = -5.0, 10.0
+y_min, y_max = -5.0, 10.0
+step = 0.1 # Grid resolution
+x_grid = x_min:step:x_max
+y_grid = y_min:step:y_max
+
+# Convert grid points into the required Vector{Vector{Float64}} format for evaluation
+X_plot_points = Vector{Vector{Float64}}()
+for x in x_grid
+    for y in y_grid
+        push!(X_plot_points, [x, y])
+    end
+end
+
+# Evaluate the classifier over the entire grid
+Y_scores = LSclassify_eval(X_plot_points, Wtilde)
+
+# The decision rule for Least Squares is: argmax(score)
+# Since we have two classes (Col 1 vs Col 2), we compare the scores.
+# Class 1 is predicted if Score_Col1 > Score_Col2
+# Decision boundary is where Score_Col1 == Score_Col2
+Y_prediction = [argmax(Y_scores[i, :]) for i in 1:size(Y_scores, 1)]
+
+# Reshape the prediction vector back into a grid matrix for plotting
+Z = reshape(Y_prediction, length(y_grid), length(x_grid))
+
+
+# --- Create the Plot ---
+# 1. The Decision Regions (Heatmap)
+color_map = cgrad(:default, scale=:log) 
+p = heatmap(x_grid, y_grid, Z, 
+    c=color_map, 
+    legend=false, 
+    aspect_ratio=:equal,
+    title="LS Classification: Data and Decision Boundary (σ²=$σ²)",
+    xlabel="Feature 1",
+    ylabel="Feature 2")
+
+# 2. The Training Data Points (Scatter Plot)
+# Extract X and Y coordinates for plotting
+X_coords = [x[1] for x in X_train]
+Y_coords = [x[2] for x in X_train]
+
+# Scatter plot the training data on top of the regions
+scatter!(p, X_coords, Y_coords, 
+    group=T_train, 
+    markersize=3, 
+    markerstrokewidth=0,
+    alpha=0.6,
+    palette=[:blue, :red], # Match the region colors
+    label=["Class 1 (μ=(0,0))" "Class 2 (μ=(5,5))"])
+
+display(p)
+
+println("
+The Least Squares classifier successfully separates
+the two Gaussian clusters.
+The decision boundary is roughly linear,
+as expected from a linear classifier.
+Most data points are correctly classified,
+with only a few misclassifications near the boundary.
+")
+```
+#### Part c)
+```julia
+# Since we are repeating this for part d and e, we define helper functions to load data and plot
+# The format for the files remains the same, so we can reuse these functions.
+function load_data(data_filename::String, labels_filename::String)
+    # Define file paths relative to the standard project structure
+    file_path_data = joinpath(dirname(@__DIR__), "data", data_filename)
+    file_path_labels = joinpath(dirname(@__DIR__), "data", labels_filename)
+
+    # Load data matrices from files
+    data_matrix = readdlm(file_path_data, ',', Float64) 
+    labels_matrix = readdlm(file_path_labels, ',', Float64)
+
+    # 1. Convert data matrix to Vector{Vector{Float64}}
+    N = size(data_matrix, 1)
+    X_data = [Vector{Float64}(data_matrix[n, :]) for n in 1:N]
+
+    # 2. Flatten labels matrix to Vector{Float64}
+    T_labels = vec(labels_matrix)
+    
+    return X_data, T_labels
+end
+
+function plot_ls_classification(data_file::String, labels_file::String, title::String)
+    # LOAD DATA
+    X_train, T_train = load_data(data_file, labels_file)
+    println("Data Loaded: $(length(X_train)) samples.")
+
+    # Determine unique labels and number of classes for plotting
+    unique_labels = sort(unique(T_train))
+    num_classes = length(unique_labels)
+    println("Detected $num_classes classes: $unique_labels")
+
+    # TRAIN MODEL
+    Wtilde = LSclassify_fit(X_train, T_train)
+    println("Model Fitted! W̃ size: $(size(Wtilde))")
+
+    # 3. SETUP GRID FOR EVALUATION
+    X_coords_all = [x[1] for x in X_train]
+    Y_coords_all = [x[2] for x in X_train]
+    x_min, x_max = floor(minimum(X_coords_all)) - 1, ceil(maximum(X_coords_all)) + 1
+    y_min, y_max = floor(minimum(Y_coords_all)) - 1, ceil(maximum(Y_coords_all)) + 1
+    
+    step = 0.1
+    x_grid = x_min:step:x_max
+    y_grid = y_min:step:y_max
+
+    X_plot_points = Vector{Vector{Float64}}()
+    for x in x_grid
+        for y in y_grid
+            push!(X_plot_points, [x, y])
+        end
+    end
+
+    # 4. EVALUATE ON GRID
+    Y_scores = LSclassify_eval(X_plot_points, Wtilde)
+    Y_prediction_index = [argmax(Y_scores[i, :]) for i in 1:size(Y_scores, 1)]
+    Z = reshape(Y_prediction_index, length(y_grid), length(x_grid))
+
+    standard_colors = [:red, :blue, :green, :orange, :purple, :brown, :pink, :gray, :cyan, :magenta]
+    class_palette = standard_colors[1:num_classes] 
+
+    p = Plots.heatmap(x_grid, y_grid, Z, 
+        c=color_map, 
+        legend=false, 
+        aspect_ratio=:equal,
+        title=title,
+        xlabel="Feature 1",
+        ylabel="Feature 2")
+
+    # Prepare labels for the legend
+    class_labels = ["Class $(Int(t))" for t in unique_labels]
+    
+    # Scatter plot the training data. The T_train values (0.0, 1.0, 2.0) are used for grouping.
+    Plots.scatter!(p, X_coords_all, Y_coords_all, 
+        group=T_train, 
+        markersize=3, 
+        markerstrokewidth=2,
+        alpha=0.6,
+        palette=class_palette, 
+        label=permutedims(class_labels), # Use permutedims to format labels correctly for the legend
+        legend=:topright
+        ) 
+
+    return p, Wtilde # Return the plot and the weights
+end
+
+
+# Call the main function
+# It takes the data file name, the labels file name, and the plot title.
+plot_object, weights = plot_ls_classification(
+    "DatasetA_data.csv", 
+    "DatasetA_labels.csv", 
+    "LS Classifier Output for Dataset A" 
+)
+
+println("--- Classifier Weights (W̃) ---")
+display(weights)
+
+# Display the plot object
+display(plot_object)
+
+println("
+The boundary is actually perfectly fitted, with 0 misclassifications.
+This indicates that the Least Squares classifier is\nvery effective for this dataset.
+")
+
+```
+#### Part d)
+```julia
+# Repeat for new files
+plot_object, weights = plot_ls_classification(
+    "DatasetA2_data.csv", 
+    "DatasetA2_labels.csv", 
+    "LS Classifier Output for Dataset A2" 
+)
+
+println("--- Classifier Weights (W̃) ---")
+display(weights)
+
+# Display the plot object
+display(plot_object)
+println("
+The outliers in Dataset A2 have a noticeable\nimpact on the decision boundary.
+The classifier still manages to separate the\ntwo classes, but the boundary is skewed due to the outliers.
+")
+
+```
+#### Part e)
+```julia
+# Reapeat for new files
+plot_object, weights = plot_ls_classification(
+    "DatasetB_data.csv", 
+    "DatasetB_labels.csv", 
+    "LS Classifier Output for Dataset B" 
+)
+
+println("--- Classifier Weights (W̃) ---")
+display(weights)
+
+# Display the plot object
+display(plot_object)
+
+println("
+I actually had to modify the code here to
+work for multiple classes instead of just 2.
+If I left is as-is, the decision boundary
+would only separate Class 1 from Classes 2 and 3 combined.
+The algorithm still performs well,
+correctly classifying most points.
+")
+```
+## Appendix: Source Code Listings
+##### Problem1.jl
+```julia; eval = false
+function doublemoon(N::Integer; d::Float64=1.0, r::Float64=10.0, w::Float64=6.0)
+    # Pre-allocate vectors to store all generated points and labels
+    N_half = N ÷ 2
+    X_points = Float64[]
+    Y_points = Float64[]
+    Labels = Float64[]
+
+    # Define the range for the radius sampling
+    R_min = r - w / 2.0
+    R_max = r + w / 2.0
+    R_range = R_max - R_min
+
+    # --- Moon 1 Generation ---
+    for i in 1:N_half
+        # Draw R1 from the uniform interval [r - w/2, r + w/2]
+        R1 = R_min + R_range * rand()
+
+        # Draw θ1 from the uniform interval [0, π]
+        θ1 = π * rand()
+
+        # Form Cartesian X1 and Y1 from the polar R1 and θ1
+        X1 = R1 * cos(θ1)
+        Y1 = R1 * sin(θ1)
+
+        # Collect the points
+        push!(X_points, X1)
+        push!(Y_points, Y1)
+        push!(Labels, 1.0)
+    end
+
+    # --- Moon 2 Generation ---
+    for i in 1:N÷2
+        # Draw R2 from the uniform interval [r - w/2, r + w/2]
+        R2 = R_min + R_range * rand()
+
+        # Draw θ2 from the uniform interval [π, 2π]
+        # Range is [π, 2π], total size is π
+        θ2 = π + π * rand()
+
+        # Form Cartesian X2 and Y2 from the polar R2 and θ2
+        # Offset X2 and Y2 by r and -d respectively (as requested in your original code)
+        X2 = R2 * cos(θ2) + r
+        Y2 = R2 * sin(θ2) - d
+
+        # Collect the points
+        push!(X_points, X2)
+        push!(Y_points, Y2)
+        push!(Labels, 2.0) # Using 2.0 instead of -1.0 for easier plotting with 'group'
+    end
+
+    # Combine the vectors into a single (N x 2) matrix
+    X = [X_points Y_points]
+
+    return X, Labels
+end
+```
+##### Problem2.jl
+```julia; eval = false
+function concentGauss(N::Integer; σ²₁=0.5, r=2.0, σ²₂=0.25)
+
+    # Ensure N is even
+    N_half = N ÷ 2
+
+    # Calculate standard deviations (σ = sqrt(variance))
+    σ₁ = sqrt(σ²₁)
+    σ₂ = sqrt(σ²₂)
+
+    # --- 1. Define A (Interior Gaussian Cluster) ---
+    # Standard 2D Gaussian centered at [0, 0] with standard deviation σ₁
+
+    # randn() generates standard normal (μ=0, σ=1). We scale it by σ₁
+    X_A = σ₁ .* randn(N_half)
+    Y_A = σ₁ .* randn(N_half)
+
+    # Combine into a temporary Matrix (N_half x 2)
+    A_matrix = [X_A Y_A]
+
+    # --- 2. Define B (Exterior Gaussian Cluster) ---
+
+    # Draw R₂ from a normal distribution centered at r with standard deviation σ₂
+    # R₂ = r + σ₂ * randn()
+    R₂ = r .+ (σ₂ .* randn(N_half))
+
+    # Draw θ₂ from the uniform interval [0, 2π]
+    θ₂ = 2 * π .* rand(N_half)
+
+    # Form Cartesian X₂ and Y₂ from the polar R₂ and θ₂
+    X₂ = R₂ .* cos.(θ₂)
+    Y₂ = R₂ .* sin.(θ₂)
+
+    # Combine into a temporary Matrix (N_half x 2)
+    B_matrix = [X₂ Y₂]
+
+    # --- 4. X = [A; B] - Vertically concatenate the two clusters ---
+    X_matrix = vcat(A_matrix, B_matrix)
+
+    # Convert the (N x 2) matrix into a Vector of Vectors
+    X_final = [X_matrix[i, :] for i in 1:N]
+
+    # --- 5. label = [ones(N/2); -1*ones(N/2)] ---
+    label = vcat(ones(N_half), -ones(N_half))
+
+    return X_final::Vector{Vector{Float64}}, label::Vector{Float64}
+end
+```
+##### Problem3.jl
+```julia; eval = false
+using Random
+using LinearAlgebra # Required for basic matrix operations
+using Plots         # For visualization
+
+"""
+Single Gaussian, Quadrant-Labeled (XOR Classification)
+
+Generates a single Gaussian dataset centered at (0,0) and classifies
+points based on the quadrant they fall into.
+
+Arguments:
+- N: Total number of points to generate.
+- σ²: Variance for the single Gaussian distribution. Default 1.0.
+
+Returns:
+- X: Data points as a Vector of 2-element Float64 Vectors (Vector{Vector{Float64}}).
+- label: Label vector (1.0 for Q1/Q3, -1.0 for Q2/Q4).
+"""
+function GaussX(N::Integer; σ²=1.0)
+
+    N_half = N ÷ 2
+    σ = sqrt(σ²)
+
+    # --- 1. Generate Class C1 (t=+1): Points forced into Q1 and Q3 ---
+    # C1 condition: (x >= 0.0 && y >= 0.0) || (x < 0.0 && y < 0.0)
+
+    R1 = Vector{Float64}[] # R1 holds the collected points for Class 1 (Q1/Q3)
+    while length(R1) < N_half
+        # Draw candidate (x, y) from a Gaussian distribution centered at zero, scaled by σ.
+        x = σ * randn()
+        y = σ * randn()
+
+        # NOTE: This Cartesian check replaces the explicit definition of θ₁'s angular range.
+        # It forces the point into Quadrants 1 or 3.
+        if (x >= 0.0 && y >= 0.0) || (x < 0.0 && y < 0.0)
+            push!(R1, [x, y])
+        end
+    end
+
+    # --- 2. Generate Class C2 (t=-1): Points forced into Q2 and Q4 ---
+    # C2 condition: (x < 0.0 && y >= 0.0) || (x >= 0.0 && y < 0.0)
+
+    R2 = Vector{Float64}[] # R2 holds the collected points for Class 2 (Q2/Q4)
+    while length(R2) < N_half
+        # Draw candidate (x, y) from a Gaussian distribution centered at zero, scaled by σ.
+        x = σ * randn()
+        y = σ * randn()
+
+        # NOTE: This Cartesian check replaces the explicit definition of θ₂'s angular range.
+        # It forces the point into Quadrants 2 or 4.
+        if (x < 0.0 && y >= 0.0) || (x >= 0.0 && y < 0.0)
+            push!(R2, [x, y])
+        end
+    end
+
+    # --- 3. Combine Data and Labels ---
+
+    # Concatenate the two sets (R1 and R2)
+    X_final = vcat(R1, R2)
+
+    # Assign labels: +1.0 for R1 (first half), -1.0 for R2 (second half)
+    label = vcat(ones(N_half), fill(-1.0, N_half))
+
+    return X_final::Vector{Vector{Float64}}, label::Vector{Float64}
+end
+```
+##### Problem4.jl
+```julia; eval = false
+
+using Random
+using LinearAlgebra # Required for norm() function
+using Plots         # Re-enabled for plotting the result
+
+include("problem2.jl") # Ensure concentGauss is available
+
+"""
+Performs K-Nearest Neighbors (K-NN) classification by combining distance 
+calculation, neighbor finding, and majority voting into a single function.
+
+Arguments:
+- x_new: The new point to classify (Vector{Float64}).
+- X: The dataset (Vector{Vector{Float64}}).
+- labels: The full label vector (t) for the dataset.
+- K: The number of nearest neighbors to consider.
+
+Returns:
+- The predicted label (y::Float64), which is either 1.0 or -1.0.
+"""
+function predict_k_nn(x_new::Vector{Float64}, X::Vector{Vector{Float64}}, labels::Vector{Float64}, K::Integer)
+
+    N = length(X)
+
+    # --- STEP 1: Compute the squared Euclidean distances (d_n = ||x_new - x_n||^2) ---
+    distances_sq = Vector{Float64}(undef, N)
+    for n in 1:N
+        x_n = X[n]
+        difference_vector = x_new .- x_n # Element-wise subtraction
+        # The norm(...) calculates the length (magnitude) of the difference_vector
+        # squaring it gives you the squared distance.
+        distances_sq[n] = norm(difference_vector)^2
+    end
+
+    # --- STEP 2: Compute set I containing indices for the K smallest distances ---
+    # partialsortperm is used to efficiently get the indices of the K smallest elements.
+    # Instead of fully sorting the entire distances_sq array,
+    # it only finds the indices (the positions/names) 
+    # of the elements that would end up in the first K spots if the array were sorted.
+    nearest_indices = partialsortperm(distances_sq, 1:K)
+
+    # --- STEP 3: Determine y as the majority across t_i , i ∈ I ---
+
+    # Get the labels of the K nearest neighbors
+    nearest_labels = labels[nearest_indices]
+
+    # Sum the labels (+1.0 and -1.0). The sign determines the majority.
+    sum_of_votes = sum(nearest_labels)
+
+    # Determine the final classification (y)
+    if sum_of_votes > 0
+        return 1.0 # Majority is Class C1 (t=+1)
+    else
+        # Handles majority vote for -1.0 OR a tie (sum_of_votes == 0).
+        return -1.0
+    end
+end
+
+
+```
+##### Problem5.jl
+```julia; eval = false
+
+function myOneHot(labels::Vector)
+    U = unique(labels)
+    N=length(labels)
+    oneHotLabels = zeros(length(labels), length(U))
+    for n in 1:N
+        # Find the index of the current label (labels[n]) within the unique classes (U)
+        # We need a way to find this index. findfirst is efficient.
+        c = findfirst(isequal(labels[n]), U)
+        
+        # Set the corresponding column (c) for the current row (n) to 1.0
+        oneHotLabels[n, c] = 1.0
+    end
+    return oneHotLabels::Matrix, U::Vector
+end
+
+
+function invOneHot(oneHotLabels::Matrix, U::Vector)
+    N = size(oneHotLabels, 1)
+    labels = Vector{eltype(U)}(undef, N)
+
+    # Iterate through each row (n) of the one-hot matrix
+    for n in 1:N
+        # argmax returns the index of the maximum value (which is 1) in the row. 
+        # This index (c) is the column number, which corresponds to the index in U.
+        c = argmax(oneHotLabels[n, :])
+        
+        # Use the column index (c) to look up the actual label in U
+        labels[n] = U[c]
+    end
+    return labels::Vector
+end
+```
+##### Problem6.jl
+```julia; eval = false
+using LinearAlgebra
+include("../src/Problem5.jl")
+
+function LSclassify_fit(𝐱::Vector{Vector{Float64}},𝐭::Vector{Float64})
+
+    N = length(𝐱)
+    F = length(𝐱[1])
+
+    Xtilde = zeros(N, F + 1)    # Set the first column to 1.0 for the bias term (x_0 = 1)
+    Xtilde[:, 1] .= 1.0
+
+    # Copy the features from the input vector of vectors (𝐱) 
+    # into the remaining columns of Xtilde (from index 2 to end)
+    for n in 1:N
+        Xtilde[n, 2:end] = 𝐱[n]'
+    end
+    # One-Hot Encode the Target Labels (T)
+    T,U = myOneHot(𝐭)
+    # Wtilde=(Xtilde^T Xtilde)^−1 Xtilde^T T
+    
+    # Define A and b
+    A = Xtilde' * Xtilde
+    b = Xtilde' * T
+    # Solve the Normal Equation for Wtilde (W = (Xtilde^T Xtilde)⁻¹ Xtilde^T T)
+    # This uses the stable backslash operator (A \ B) to solve A * W = B.
+    Wtilde = A \ b
+    return Matrix{Float64}(Wtilde)
+end
+
+
+function LSclassify_eval(𝐱new::Vector{Vector{Float64}},Wtilde::Matrix{Float64})
+
+    N_new = length(𝐱new)
+    if N_new == 0
+        return Matrix{Float64}(undef, 0, size(Wtilde, 2))
+    end
+    F = length(𝐱new[1])
+
+    Xtilde = zeros(N_new, F + 1)
+    # Set the first column to 1.0 for the bias term
+    Xtilde[:, 1] .= 1.0
+
+    # Copy the features from the input vector of vectors (𝐱new)
+    for n in 1:N_new
+        Xtilde[n, 2:end] = 𝐱new[n]'
+    end
+
+    y = Xtilde * Wtilde
+    return y::Matrix{Float64}
+end
+
+function circGauss(N::Integer,μ::Vector{Float64},σ²::Float64)
+    
+    dimension = length(μ)
+
+    #  Input Validation and Parameter Calculation
+    if σ² < 0
+        error("Variance (sigma^2) must be non-negative.")
+    end
+
+    # The standard deviation (sigma) is the scaling factor for N(0, 1) samples.
+    std_dev = sqrt(σ²)
+
+    # Generate Zero-Mean Samples (Standard Normal N(0, 1))
+    W = randn(dimension, N)
+    
+    # Scale and Shift
+    X_zero_mean = std_dev .* W
+    X_matrix = X_zero_mean .+ μ
+
+    X = Vector{Vector{Float64}}(undef, N)
+    
+    for n in 1:N
+        # X_matrix[:, n] extracts the n-th sample vector (column)
+        X[n] = X_matrix[:, n] 
+    end
+
+    return X::Vector{Vector{Float64}} 
+end
+```

@@ -1,0 +1,66 @@
+## Problem 5
+
+#### Part a)
+```julia
+include("../src/Problem5.jl")
+```
+#### Part b)
+
+#### Part c)
+```julia
+using DelimitedFiles
+file_path = joinpath(dirname(@__DIR__), "data", "oneHotTest_labels.txt")
+data = readdlm(file_path)
+
+# Convert the 2D Matrix (N x 1) `data` into a 1D Vector using the vec() function.
+labels_data = vec(data)
+N_total = length(labels_data)
+
+println("\n--- Step 1: Loading Data and Applying myOneHot ---")
+
+# Apply the one-hot encoding function to the correctly vectorized data
+H_original, U_classes = myOneHot(labels_data)
+
+println("\nInput Labels (L) ($N_total samples):")
+println(labels_data)
+println("\nUnique Classes (U):")
+println(U_classes)
+println("\nOriginal One-Hot Matrix (H) snippet")
+display(H_original) 
+
+# ----------------------------------------------------------------------
+
+println("\n\n--- Step 2: Adding Gaussian Noise (μ = 0.0; σ = 0.1) ---")
+
+μ = 0.0
+σ = 0.1
+# Generate Gaussian noise matrix and add it to the original matrix
+H_noise = σ .* randn(size(H_original)...) .+ μ 
+H_noisy = H_original .+ H_noise
+
+println("\nNoisy One-Hot Matrix (H') ")
+display(H_noisy) 
+
+# ----------------------------------------------------------------------
+
+println("\n\n--- Step 3: Retrieving Labels with invOneHot ---")
+
+# Apply the inverse function to the noisy matrix H'
+labels_retrieved = invOneHot(H_noisy, U_classes)
+
+println("\nRetrieved Labels (L_retrieved):")
+println(labels_retrieved)
+
+# --- VERIFICATION ---
+println("\n--- Verification ---")
+# Check the result against the original vector data
+if labels_retrieved == labels_data
+    println("SUCCESS: The decoding recovered all original labels ($N_total / $N_total).")
+else
+    matches = sum(labels_retrieved .== labels_data)
+    println("FAILURE: Errors occurred during decoding. Total matches: $matches / $N_total.")
+end
+
+
+```
+

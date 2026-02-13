@@ -1,0 +1,256 @@
+## Problem 6
+
+#### Part a)
+```julia
+include("../src/Problem6.jl")
+```
+#### Part b)
+```julia
+using Plots
+N_samples = 200     # 100 samples per class
+σ² = 3.0
+μ1 = [0.0, 0.0]     # Center for Class 1 (Origin)
+μ2 = [5.0, 5.0]     # Center for Class 2 (5, 5)
+
+# Generate data for Class 1 (Target Label = 1.0)
+X1 = circGauss(N_samples, μ1, σ²)
+T1 = fill(1.0, N_samples)
+
+# Generate data for Class 2 (Target Label = 2.0)
+X2 = circGauss(N_samples, μ2, σ²)
+T2 = fill(2.0, N_samples)
+
+# Combine data sets
+X_train = vcat(X1, X2)
+T_train = vcat(T1, T2)
+
+# ----------------------------------------------------------------------
+# TRAINING AND EVALUATION
+# ----------------------------------------------------------------------
+
+# Train the classifier to get the weight vector Wtilde
+Wtilde = LSclassify_fit(X_train, T_train)
+
+println("Training Complete! The weight matrix (W̃) is:")
+display(Wtilde)
+
+# ----------------------------------------------------------------------
+# PLOTTING THE DECISION REGION
+# ----------------------------------------------------------------------
+
+# Define the grid for the decision region plot
+x_min, x_max = -5.0, 10.0
+y_min, y_max = -5.0, 10.0
+step = 0.1 # Grid resolution
+x_grid = x_min:step:x_max
+y_grid = y_min:step:y_max
+
+# Convert grid points into the required Vector{Vector{Float64}} format for evaluation
+X_plot_points = Vector{Vector{Float64}}()
+for x in x_grid
+    for y in y_grid
+        push!(X_plot_points, [x, y])
+    end
+end
+
+# Evaluate the classifier over the entire grid
+Y_scores = LSclassify_eval(X_plot_points, Wtilde)
+
+# The decision rule for Least Squares is: argmax(score)
+# Since we have two classes (Col 1 vs Col 2), we compare the scores.
+# Class 1 is predicted if Score_Col1 > Score_Col2
+# Decision boundary is where Score_Col1 == Score_Col2
+Y_prediction = [argmax(Y_scores[i, :]) for i in 1:size(Y_scores, 1)]
+
+# Reshape the prediction vector back into a grid matrix for plotting
+Z = reshape(Y_prediction, length(y_grid), length(x_grid))
+
+
+# --- Create the Plot ---
+# 1. The Decision Regions (Heatmap)
+color_map = cgrad(:default, scale=:log) 
+p = heatmap(x_grid, y_grid, Z, 
+    c=color_map, 
+    legend=false, 
+    aspect_ratio=:equal,
+    title="LS Classification: Data and Decision Boundary (σ²=$σ²)",
+    xlabel="Feature 1",
+    ylabel="Feature 2")
+
+# 2. The Training Data Points (Scatter Plot)
+# Extract X and Y coordinates for plotting
+X_coords = [x[1] for x in X_train]
+Y_coords = [x[2] for x in X_train]
+
+# Scatter plot the training data on top of the regions
+scatter!(p, X_coords, Y_coords, 
+    group=T_train, 
+    markersize=3, 
+    markerstrokewidth=0,
+    alpha=0.6,
+    palette=[:blue, :red], # Match the region colors
+    label=["Class 1 (μ=(0,0))" "Class 2 (μ=(5,5))"])
+
+display(p)
+
+println("
+The Least Squares classifier successfully separates
+the two Gaussian clusters.
+The decision boundary is roughly linear,
+as expected from a linear classifier.
+Most data points are correctly classified,
+with only a few misclassifications near the boundary.
+")
+```
+#### Part c)
+```julia
+# Since we are repeating this for part d and e, we define helper functions to load data and plot
+# The format for the files remains the same, so we can reuse these functions.
+function load_data(data_filename::String, labels_filename::String)
+    # Define file paths relative to the standard project structure
+    file_path_data = joinpath(dirname(@__DIR__), "data", data_filename)
+    file_path_labels = joinpath(dirname(@__DIR__), "data", labels_filename)
+
+    # Load data matrices from files
+    data_matrix = readdlm(file_path_data, ',', Float64) 
+    labels_matrix = readdlm(file_path_labels, ',', Float64)
+
+    # 1. Convert data matrix to Vector{Vector{Float64}}
+    N = size(data_matrix, 1)
+    X_data = [Vector{Float64}(data_matrix[n, :]) for n in 1:N]
+
+    # 2. Flatten labels matrix to Vector{Float64}
+    T_labels = vec(labels_matrix)
+    
+    return X_data, T_labels
+end
+
+function plot_ls_classification(data_file::String, labels_file::String, title::String)
+    # LOAD DATA
+    X_train, T_train = load_data(data_file, labels_file)
+    println("Data Loaded: $(length(X_train)) samples.")
+
+    # Determine unique labels and number of classes for plotting
+    unique_labels = sort(unique(T_train))
+    num_classes = length(unique_labels)
+    println("Detected $num_classes classes: $unique_labels")
+
+    # TRAIN MODEL
+    Wtilde = LSclassify_fit(X_train, T_train)
+    println("Model Fitted! W̃ size: $(size(Wtilde))")
+
+    # 3. SETUP GRID FOR EVALUATION
+    X_coords_all = [x[1] for x in X_train]
+    Y_coords_all = [x[2] for x in X_train]
+    x_min, x_max = floor(minimum(X_coords_all)) - 1, ceil(maximum(X_coords_all)) + 1
+    y_min, y_max = floor(minimum(Y_coords_all)) - 1, ceil(maximum(Y_coords_all)) + 1
+    
+    step = 0.1
+    x_grid = x_min:step:x_max
+    y_grid = y_min:step:y_max
+
+    X_plot_points = Vector{Vector{Float64}}()
+    for x in x_grid
+        for y in y_grid
+            push!(X_plot_points, [x, y])
+        end
+    end
+
+    # 4. EVALUATE ON GRID
+    Y_scores = LSclassify_eval(X_plot_points, Wtilde)
+    Y_prediction_index = [argmax(Y_scores[i, :]) for i in 1:size(Y_scores, 1)]
+    Z = reshape(Y_prediction_index, length(y_grid), length(x_grid))
+
+    standard_colors = [:red, :blue, :green, :orange, :purple, :brown, :pink, :gray, :cyan, :magenta]
+    class_palette = standard_colors[1:num_classes] 
+
+    p = Plots.heatmap(x_grid, y_grid, Z, 
+        c=color_map, 
+        legend=false, 
+        aspect_ratio=:equal,
+        title=title,
+        xlabel="Feature 1",
+        ylabel="Feature 2")
+
+    # Prepare labels for the legend
+    class_labels = ["Class $(Int(t))" for t in unique_labels]
+    
+    # Scatter plot the training data. The T_train values (0.0, 1.0, 2.0) are used for grouping.
+    Plots.scatter!(p, X_coords_all, Y_coords_all, 
+        group=T_train, 
+        markersize=3, 
+        markerstrokewidth=2,
+        alpha=0.6,
+        palette=class_palette, 
+        label=permutedims(class_labels), # Use permutedims to format labels correctly for the legend
+        legend=:topright
+        ) 
+
+    return p, Wtilde # Return the plot and the weights
+end
+
+
+# Call the main function
+# It takes the data file name, the labels file name, and the plot title.
+plot_object, weights = plot_ls_classification(
+    "DatasetA_data.csv", 
+    "DatasetA_labels.csv", 
+    "LS Classifier Output for Dataset A" 
+)
+
+println("--- Classifier Weights (W̃) ---")
+display(weights)
+
+# Display the plot object
+display(plot_object)
+
+println("
+The boundary is actually perfectly fitted, with 0 misclassifications.
+This indicates that the Least Squares classifier is\nvery effective for this dataset.
+")
+
+```
+#### Part d)
+```julia
+# Repeat for new files
+plot_object, weights = plot_ls_classification(
+    "DatasetA2_data.csv", 
+    "DatasetA2_labels.csv", 
+    "LS Classifier Output for Dataset A2" 
+)
+
+println("--- Classifier Weights (W̃) ---")
+display(weights)
+
+# Display the plot object
+display(plot_object)
+println("
+The outliers in Dataset A2 have a noticeable\nimpact on the decision boundary.
+The classifier still manages to separate the\ntwo classes, but the boundary is skewed due to the outliers.
+")
+
+```
+#### Part e)
+```julia
+# Reapeat for new files
+plot_object, weights = plot_ls_classification(
+    "DatasetB_data.csv", 
+    "DatasetB_labels.csv", 
+    "LS Classifier Output for Dataset B" 
+)
+
+println("--- Classifier Weights (W̃) ---")
+display(weights)
+
+# Display the plot object
+display(plot_object)
+
+println("
+I actually had to modify the code here to
+work for multiple classes instead of just 2.
+If I left is as-is, the decision boundary
+would only separate Class 1 from Classes 2 and 3 combined.
+The algorithm still performs well,
+correctly classifying most points.
+")
+```
